@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Секретное сообщение</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; background:#000; overflow:hidden; }
+
+  /* ============ СТРАНИЦА 1: ТЕРМИНАЛ ============ */
+  #page1{
+    position:fixed; inset:0; padding:6vw;
+    font-family:"Courier New", Courier, monospace;
+    font-size:clamp(15px, 4.3vw, 26px);
+    line-height:1.5;
+    color:#ff2a2a;
+    text-shadow:0 0 8px rgba(255,0,0,.55);
+    display:flex; flex-direction:column; justify-content:center;
+    cursor:pointer;
+    -webkit-user-select:none; user-select:none;
+  }
+  #page1 .line{ min-height:1.5em; white-space:pre-wrap; }
+  #page1 .dim{ color:#e8e8e8; text-shadow:0 0 6px rgba(255,255,255,.25); }
+  #page1 .ok{ color:#22e05a; text-shadow:0 0 8px rgba(34,224,90,.6); }
+  #page1 .msg{ font-style:italic; color:#f5f5f5; text-shadow:0 0 7px rgba(255,255,255,.35); }
+  .cursor{
+    display:inline-block; width:.55em; height:1.1em;
+    background:#ff2a2a; vertical-align:text-bottom;
+    animation:blink 1s steps(1) infinite;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  #secretBtn{
+    display:inline-block; margin-top:2.2em; padding:.9em 1.4em;
+    background:#e8102d; border:none; border-radius:2px;
+    color:#fff; font-family:inherit; font-weight:700;
+    font-size:clamp(16px, 4.6vw, 28px);
+    letter-spacing:.28em; text-align:center;
+    box-shadow:0 0 26px rgba(232,16,45,.65), 0 0 60px rgba(232,16,45,.3);
+    cursor:pointer; opacity:0; transform:translateY(6px);
+    transition:opacity .7s ease, transform .7s ease;
+  }
+  #secretBtn.show{ opacity:1; transform:translateY(0); }
+  #secretBtn:active{ filter:brightness(1.2); }
+  #hint{
+    margin-top:1.6em; color:#9a9a9a; font-size:.72em;
+    letter-spacing:.12em; opacity:0; transition:opacity .7s ease .3s;
+  }
+  #hint.show{ opacity:1; }
+
+  /* ============ СТРАНИЦА 2: СЕРДЦЕ ============ */
+  #page2{
+    position:fixed; inset:0; background:#000;
+    display:flex; align-items:center; justify-content:center;
+    visibility:hidden; opacity:0; transition:opacity .6s ease;
+  }
+  #page2.show{ visibility:visible; opacity:1; }
+  #heart{
+    width:94vw; max-width:620px;
+    text-align:center;
+  }
+  .row{
+    line-height:1.18;
+    white-space:nowrap;
+    letter-spacing:.01em;
+  }
+  .phrase{
+    display:inline-block;
+    white-space:nowrap;
+    font-family:Arial, "Helvetica Neue", "Noto Sans", sans-serif;
+    font-weight:700;
+    color:transparent;
+    -webkit-text-stroke:1.2px rgba(255,42,42,.95);
+    opacity:0;
+    animation-name:outlineIn, fillIn;
+    animation-duration:.9s, 1.3s;
+    animation-timing-function:ease-out, ease-in-out;
+    animation-fill-mode:forwards, forwards;
+    animation-delay:var(--d), var(--df);
+  }
+  @keyframes outlineIn{ from{ opacity:0; } to{ opacity:1; } }
+  @keyframes fillIn{
+    to{
+      color:#ff2020;
+      text-shadow:0 0 8px rgba(255,0,0,.85), 0 0 22px rgba(255,0,0,.4);
+    }
+  }
+  #heart.pulse{ animation:pulse 2.2s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.03); } }
+
+  @media (prefers-reduced-motion: reduce){
+    .phrase{ opacity:1; color:#ff2020; text-shadow:0 0 8px rgba(255,0,0,.85);
+             animation:none; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- СТРАНИЦА 1 -->
+  <div id="page1">
+    <div class="line" id="l1"></div>
+    <div class="line" id="l2"></div>
+    <div class="line" id="l3"></div>
+    <div class="line" id="l4"></div>
+    <div class="line msg" id="l5"></div>
+    <div class="line" id="l6"></div>
+    <div><button id="secretBtn">&#128274;&nbsp;&nbsp;СЕКРЕТНОЕ СООБЩЕНИЕ</button></div>
+    <div class="line" id="hint">(или просто нажми в любом месте)</div>
+  </div>
+
+  <!-- СТРАНИЦА 2 -->
+  <div id="page2">
+    <div id="heart"></div>
+  </div>
+
+<script>
+  /* ---------- уведомим Telegram, что можно развернуть на весь экран ---------- */
+  try { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } catch(e) {}
+
+  /* ================= СТРАНИЦА 1: печать терминала ================= */
+  const page1 = document.getElementById('page1');
+  const el = id => document.getElementById(id);
+
+  function typeLine(text, target, cls, speed, done){
+    const span = document.createElement('span');
+    if (cls) span.className = cls;
+    const cur = document.createElement('span');
+    cur.className = 'cursor';
+    target.appendChild(span); target.appendChild(cur);
+    let i = 0;
+    (function step(){
+      if (i <= text.length){
+        span.textContent = text.slice(0, i);
+        i++;
+        setTimeout(step, speed);
+      } else {
+        cur.remove();
+        done();
+      }
+    })();
+  }
+
+  function boot(){
+    typeLine('[system] Initializing heart.PROTOCOL_v2.0', el('l1'), null, 34, () => {
+      setTimeout(() => {
+        typeLine('[status] ', el('l3'), 'dim', 34, () => {
+          typeLine('READY', el('l3'), 'ok', 90, () => {
+            setTimeout(() => {
+              typeLine('> Секретное сообщение для тебя, открой его...', el('l5'), null, 30, () => {
+                el('secretBtn').classList.add('show');
+                el('hint').classList.add('show');
+              });
+            }, 350);
+          });
+        });
+      }, 350);
+    });
+  }
+  boot();
+
+  /* ================= СТРАНИЦА 2: сердце ================= */
+
+  /* Строки один в один как на образце — центрированные,
+     от коротких сверху и снизу к широким в середине: так силуэт складывается в сердце */
+  const rowsText = [
+    ["Ich liebe dich", "Ti amo", "Σ' αγαπώ", "Te amo"],
+    ["愛してる", "Aku cinta kamu"],
+    ["ฉันรักเธอ", "Te amo", "Je t'aime", "사랑해"],
+    ["Seni seviyorum", "Ti amo", "사랑해"],
+    ["Jag älskar dig", "मैं तुमसे प्यार करता हूँ", "我愛你", "Ich liebe dich", "Я тебя люблю", "ฉันรักเธอ", "사랑해"],
+    ["मैं तुमसे प्यार करता हूँ", "Eu te amo", "我愛你", "ฉันรักเธอ", "Te amo", "Ik hou van jou", "Seni seviyorum", "我愛你"],
+    ["Я тебя люблю", "Eu te amo", "Te amo", "I love you", "Я тебя люблю", "Aku cinta kamu", "Seni seviyorum"],
+    ["ฉันรักเธอ", "Jag älskar dig", "Ich liebe dich", "Σ' αγαπώ", "Ik hou van jou", "Σ' αγαπώ", "I love you", "Eu te amo"],
+    ["मैं तुमसे प्यार करता हूँ", "사랑해", "Я тебя люблю", "Kocham cię", "Ich liebe dich", "我愛你", "Anh yêu em", "Ich liebe dich"],
+    ["Я тебя люблю", "Я тебя люблю", "Je t'aime", "사랑해", "Σ' αγαπώ", "Ik hou van jou", "Jag älskar dig"],
+    ["Je t'aime", "Te amo", "Σ' αγαπώ", "愛してる", "사랑해", "Ik hou van jou", "ฉันรักเธอ", "Aku cinta kamu"],
+    ["Σ' αγαπώ", "Jag älskar dig", "I love you", "Je t'aime", "Kocham cię", "Te amo", "Eu te amo", "ฉันรักเธอ"],
+    ["Seni seviyorum", "ฉันรักเธอ", "I love you", "Aku cinta kamu", "사랑해", "Je t'aime", "Ti amo"],
+    ["사랑해", "Aku cinta kamu", "Te amo", "Ti amo", "Σ' αγαπώ", "Eu te amo", "Seni seviyorum"],
+    ["사랑해", "Ti amo", "Ich liebe dich", "ฉันรักเธอ", "Σ' αγαπώ", "愛してる", "Kocham cię"],
+    ["Я тебя люблю", "Te amo", "사랑해", "Ti amo", "I love you", "Eu te amo"],
+    ["Ti amo", "我愛你", "Σ' αγαπώ", "Ich liebe dich", "Anh yêu em"],
+    ["Kocham cię", "Ich liebe dich", "愛してる", "Te amo"],
+    ["Ik hou van jou", "Ti amo", "Anh yêu em"],
+    ["Ti amo", "愛してる", "Anh yêu em"],
+    ["Ich liebe dich", "Ti amo"],
+    ["Ti amo", "Je t'aime"],
+    ["사랑해"],
+    ["사랑해"]
+  ];
+
+  const TOTAL = 15;           // общая длительность анимации, сек
+  const heartEl = document.getElementById('heart');
+
+  /* строим строки и фразы */
+  const rowEls = [];
+  rowsText.forEach(words => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    words.forEach((w, k) => {
+      const s = document.createElement('span');
+      s.className = 'phrase';
+      s.textContent = w;
+      if (k < words.length - 1) s.style.marginRight = '0.55em';
+      row.appendChild(s);
+    });
+    heartEl.appendChild(row);
+    rowEls.push(row);
+  });
+
+  /* масштаб: подгоняем самый широкий ряд под 94vw, пропорции сохраняются */
+  const BASE = 30;
+  function fit(){
+    let maxW = 0;
+    rowEls.forEach(r => { maxW = Math.max(maxW, r.scrollWidth); });
+    const scale = Math.min((window.innerWidth * 0.94) / maxW, 1.6);
+    heartEl.style.fontSize = (BASE * scale) + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+
+  /* расставляем задержки: контур — волна 0..8с, заливка — 5.7..14.9с */
+  function schedule(){
+    const n = rowEls.length;
+    rowEls.forEach((row, i) => {
+      const d  = (i / (n - 1)) * 8;                 // появление контура
+      const df = d + (TOTAL - 8) - 1.3 + 1.3;       // = d + 7
+      const dfFix = d + 5.7;                        // заливка начинается следом
+      row.querySelectorAll('.phrase').forEach(s => {
+        s.style.setProperty('--d',  d.toFixed(2) + 's');
+        s.style.setProperty('--df', dfFix.toFixed(2) + 's');
+      });
+    });
+  }
+  schedule();
+
+  let opened = false;
+  function openHeart(){
+    if (opened) return;
+    opened = true;
+    schedule();            // старт таймеров именно в момент открытия
+    el('page2').classList.add('show');
+    setTimeout(() => heartEl.classList.add('pulse'), TOTAL * 1000 + 300);
+  }
+  el('secretBtn').addEventListener('click', e => { e.stopPropagation(); openHeart(); });
+  page1.addEventListener('click', openHeart);
+</script>
+</body>
+</html>
